@@ -1,3 +1,4 @@
 nodeodules_m
 dist
 .env
+./node_modules
