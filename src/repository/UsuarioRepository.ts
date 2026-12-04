@@ -10,7 +10,7 @@ export class UsuarioRepository {
 
     return rows.length > 0;
   }
-  async salvar(dados: IUsuario): Promise<void> {
+  async salvar(dados: IUsuario): Promise<number> {
     const retorno = await bancoDados.query(
       `insert into tb_usuario
        (tx_nome, tx_email, tx_senha, tx_telefone, dt_datanascimento, cd_tipousuario)
@@ -29,10 +29,26 @@ export class UsuarioRepository {
     return retorno.rows[0].cd_usuario;
   }
 
-  async atualizar(id: number, nome: string): Promise<boolean> {
+  async atualizar(id: number, dados: Partial<Omit<IUsuario, "id_usuario">>): Promise<boolean> {
+    const colunas: Record<string, unknown> = {
+      tx_nome: dados.tx_nome,
+      tx_email: dados.tx_email,
+      tx_senha: dados.tx_senha,
+      tx_telefone: dados.tx_telefone,
+      dt_datanascimento: dados.dt_datanascimento,
+      cd_tipousuario: dados.cd_tipousuario,
+    };
+    const atualizacoes = Object.entries(colunas).filter(([, valor]) => valor !== undefined);
+    if (atualizacoes.length === 0) return false;
+
+    const campos = atualizacoes
+      .map(([coluna], indice) => `${coluna} = $${indice + 1}`)
+      .join(", ");
+    const valores = atualizacoes.map(([, valor]) => valor);
+    valores.push(id);
     const resultado = await bancoDados.query(
-      "update tb_usuario set nome = $1 where id_usuario = $2;",
-      [nome, id],
+      `update tb_usuario set ${campos} where cd_usuario = $${valores.length};`,
+      valores,
     );
 
     return (resultado.rowCount ?? 0) > 0;
