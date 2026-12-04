@@ -23,7 +23,7 @@ export class ProdutoService {
     return rows;
   }
 
-  async criarProduto(produto: ProdutoInterface) {
+  async salvar(produto: ProdutoInterface) {
     const { rows } = await bancoDados.query(
       `insert into tb_produto_catalogo
         (cd_produto, tx_nome, tx_categoria, tx_marca, nr_preco, nr_estoque, tx_imagem, tx_detalhes)
@@ -35,6 +35,38 @@ export class ProdutoService {
         produto.estoque ?? 0, produto.imagem ?? null, JSON.stringify(produto.detalhes ?? {})],
     );
     return rows[0];
+  }
+
+  async criarProduto(produto: ProdutoInterface) {
+    return this.salvar(produto);
+  }
+
+  async atualizar(codigo: string, dados: Partial<Omit<ProdutoInterface, "id">>) {
+    const colunas: Record<string, unknown> = {
+      tx_nome: dados.nome,
+      tx_categoria: dados.categoria,
+      tx_marca: dados.marca ?? dados.Marca,
+      nr_preco: dados.price,
+      nr_estoque: dados.estoque,
+      tx_imagem: dados.imagem ?? dados.img,
+      tx_detalhes: dados.detalhes === undefined ? undefined : JSON.stringify(dados.detalhes),
+    };
+    const atualizacoes = Object.entries(colunas).filter(([, valor]) => valor !== undefined);
+    if (atualizacoes.length === 0) return null;
+
+    const campos = atualizacoes
+      .map(([coluna], indice) => `${coluna} = $${indice + 1}`)
+      .join(", ");
+    const valores = atualizacoes.map(([, valor]) => valor);
+    valores.push(codigo);
+    const { rows } = await bancoDados.query(
+      `update tb_produto_catalogo set ${campos} where cd_produto = $${valores.length}
+       returning cd_produto as codigo, tx_nome as nome, tx_categoria as categoria,
+                 tx_marca as marca, nr_preco as valor, nr_estoque as estoque,
+                 tx_imagem as imagem, tx_detalhes as detalhes;`,
+      valores,
+    );
+    return rows[0] ?? null;
   }
 
   async removerProduto(codigo: string) {

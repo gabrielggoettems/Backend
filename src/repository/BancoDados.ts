@@ -26,9 +26,8 @@ export abstract class BancoDados<T> implements IRepository<T> {
     return resultado;
   }
 
-   abstract salvar(dados: Omit<T, "id">): Promise<T>;
-  
-  
+  abstract salvar(dados: Omit<T, "id">): Promise<T>;
+
   abstract atualizar(
     id: number,
     dados: Partial<Omit<T, "id">>,
