@@ -2,3 +2,5 @@ nodeodules_m
 dist
 .env
 ./node_modules
+node_modules
+/node_modules
