@@ -1,18 +1,20 @@
 import { bancoDados } from "../database/pool";
 
-export interface IRepository<T> {
+export interface IRepository<T, K extends keyof T & string> {
   buscarTodos(): Promise<T[]>;
   buscarPorId(id: number): Promise<T | null>;
-  salvar(dados: Omit<T, "id">): Promise<T>;
-  atualizar(id: number, dados: Partial<Omit<T, "id">>): Promise<T | null>;
+  salvar(dados: Omit<T, K>): Promise<T>;
+  atualizar(id: number, dados: Partial<Omit<T, K>>): Promise<T | null>;
   deletar(id: number): Promise<boolean>;
 }
+export abstract class BancoDados<T, K extends keyof T & string>
+  implements IRepository<T, K>
+{
 
-export abstract class BancoDados<T> implements IRepository<T> {
-  
   protected constructor(
     protected readonly tabela: string,
-    private readonly Id: string = `id_${tabela}`,
+    private readonly Id: K,
+    private readonly colunasGravaveis: readonly Exclude<keyof T & string, K>[],
   ) {}
 
   async buscarTodos(): Promise<T[]> {
@@ -27,12 +29,45 @@ export abstract class BancoDados<T> implements IRepository<T> {
     return resultado;
   }
 
-  abstract salvar(dados: Omit<T, "id">): Promise<T>;
+  async salvar(dados: Omit<T, K>): Promise<T> {
+    const colunas = this.colunasGravaveis.filter(
+      (coluna) => dados[coluna] !== undefined,
+    );
+    if (colunas.length === 0) {
+      throw new Error("Informe os dados para salvar.");
+    }
 
-  abstract atualizar(
-    id: number,
-    dados: Partial<Omit<T, "id">>,
-  ): Promise<T | null>;
+    const parametros = colunas.map((_, indice) => `$${indice + 1}`);
+    const registro = await this.executarSqlUnico(
+      `INSERT INTO ${this.tabela} (${colunas.join(", ")})
+       VALUES (${parametros.join(", ")})
+       RETURNING *`,
+      colunas.map((coluna) => dados[coluna]),
+    );
+    if (registro === null) {
+      throw new Error("O INSERT não retornou o registro criado.");
+    }
+    return registro;
+  }
+
+  async atualizar(id: number, dados: Partial<Omit<T, K>>): Promise<T | null> {
+    const colunas = this.colunasGravaveis.filter(
+      (coluna) => dados[coluna] !== undefined,
+    );
+    if (colunas.length === 0) {
+      return this.buscarPorId(id);
+    }
+
+    const campos = colunas.map((coluna, indice) => `${coluna} = $${indice + 1}`);
+    const valores = colunas.map((coluna) => dados[coluna]);
+    return this.executarSqlUnico(
+      `UPDATE ${this.tabela}
+       SET ${campos.join(", ")}
+       WHERE ${this.Id} = $${valores.length + 1}
+       RETURNING *`,
+      [...valores, id],
+    );
+  }
 
   async deletar(id: number): Promise<boolean> {
     const resultado = await bancoDados.query(
