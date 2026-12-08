@@ -9,6 +9,7 @@ export interface IRepository<T> {
 }
 
 export abstract class BancoDados<T> implements IRepository<T> {
+  
   protected constructor(
     protected readonly tabela: string,
     private readonly Id: string = `id_${tabela}`,
