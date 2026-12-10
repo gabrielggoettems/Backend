@@ -6,8 +6,8 @@ export interface ProdutoInterface {
     marca?: string;
     price: number;
     estoque?: number;
-    imagem?: string;
-    img?: string;
+    imagem?: string | null;
+    img?: string | null;
     detalhes: {
         [key: string]: string | number;
     };

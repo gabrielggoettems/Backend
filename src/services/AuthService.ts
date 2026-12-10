@@ -3,6 +3,7 @@ import { InterfaceCadastro } from "../interfaces/Register";
 import { RetornoInterface } from "../interfaces/Return";
 import { gerarToken } from "../jwt/jwt";
 import {
+  buscaCodigoTipoUsuarioComum,
   buscaUsuarioPorEmail,
   buscaUsuarioPorNome,
   cadastraUsuario,
@@ -82,6 +83,11 @@ export class AuthService {
       return { sucesso: false, mensagem: "Email já cadastrado" };
     }
 
+    const tipoUsuarioComum = await buscaCodigoTipoUsuarioComum();
+    if (tipoUsuarioComum === undefined) {
+      return { sucesso: false, mensagem: "Tipo de usuário comum não configurado" };
+    }
+
     const senhaHash = await bcrypt.hash(dados.senha, SALT_ROUNDS);
 
     try {
@@ -91,7 +97,7 @@ export class AuthService {
         tx_senha: senhaHash,
         tx_telefone: dados.Telefone,
         dt_datanascimento: dados.DataNascimento,
-        cd_tipousuario: 1,
+        cd_tipousuario: tipoUsuarioComum,
       };
 
       await repository.salvar(novoUsuario);
@@ -124,7 +130,7 @@ export class AuthService {
       return { sucesso: false, mensagem: "Usuário ou senha incorretos" };
     }
 
-    const token = gerarToken(usuarioEncontrado.cd_usuario);
+    const token = gerarToken(usuarioEncontrado.cd_usuario, usuarioEncontrado.tipo_usuario);
 
     return {
       sucesso: true,

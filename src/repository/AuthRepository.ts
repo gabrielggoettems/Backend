@@ -12,13 +12,28 @@ export interface NovoUsuario {
 
 export async function buscaUsuarioPorNome(
   nome: string,
-): Promise<IUser | undefined> {
+): Promise<(IUser & { tipo_usuario?: string | null }) | undefined> {
   const { rows } = await bancoDados.query<IUser>(
-    "select cd_usuario, tx_nome, tx_senha from tb_usuario where tx_nome = $1;",
+    `select u.cd_usuario, u.tx_nome, u.tx_senha, t.tx_tipo as tipo_usuario
+       from tb_usuario u
+       left join tb_tipousuario t on t.id_tipousuario = u.cd_tipousuario
+      where u.tx_nome = $1;`,
     [nome],
   );
 
   return rows[0];
+}
+
+export async function buscaCodigoTipoUsuarioComum(): Promise<number | undefined> {
+  const { rows } = await bancoDados.query<{ id_tipousuario: number }>(
+    `select id_tipousuario
+       from tb_tipousuario
+      where lower(trim(tx_tipo)) in ('usuario', 'usuário', 'user', 'cliente', 'customer', 'regular')
+      order by id_tipousuario
+      limit 1;`,
+  );
+
+  return rows[0]?.id_tipousuario;
 }
 
 export async function buscaUsuarioPorEmail(

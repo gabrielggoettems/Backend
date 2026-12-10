@@ -1,4 +1,4 @@
-import { Request, Response } from "express";
+﻿import { Request, Response } from "express";
 import { ProdutoService } from "../services/ProductsService";
 
 const produtoService = new ProdutoService();
@@ -48,6 +48,38 @@ export async function criarProduto(req: Request, res: Response) {
   }
 }
 
+export async function atualizarProduto(req: Request, res: Response) {
+  const codigo = String(req.params.codigo ?? "").trim();
+  const { nome, categoria, marca, Marca, price, valor, estoque, imagem, detalhes } = req.body ?? {};
+  const preco = price ?? valor;
+  const camposEnviados = [nome, categoria, marca, Marca, preco, estoque, imagem, detalhes]
+    .some((valorCampo) => valorCampo !== undefined);
+  if (!codigo || !camposEnviados ||
+      (nome !== undefined && !String(nome).trim()) ||
+      (categoria !== undefined && !String(categoria).trim()) ||
+      ((marca !== undefined || Marca !== undefined) && !String(marca ?? Marca).trim()) ||
+      (preco !== undefined && (!Number.isFinite(Number(preco)) || Number(preco) <= 0)) ||
+      (estoque !== undefined && (!Number.isInteger(Number(estoque)) || Number(estoque) < 0))) {
+    return res.status(400).json({ mensagem: "Informe ao menos um campo valido para atualizar." });
+  }
+
+  try {
+    const produto = await produtoService.atualizar(codigo, {
+      ...(nome !== undefined ? { nome: String(nome).trim() } : {}),
+      ...(categoria !== undefined ? { categoria: String(categoria).trim() } : {}),
+      ...(marca !== undefined || Marca !== undefined ? { marca: String(marca ?? Marca).trim() } : {}),
+      ...(preco !== undefined ? { price: Number(preco) } : {}),
+      ...(estoque !== undefined ? { estoque: Number(estoque) } : {}),
+      ...(imagem !== undefined ? { imagem } : {}),
+      ...(detalhes !== undefined ? { detalhes } : {}),
+    });
+    if (!produto) return res.status(404).json({ mensagem: "Produto nao encontrado." });
+    return res.status(200).json(produto);
+  } catch (error) {
+    console.error("Erro ao atualizar produto:", error);
+    return res.status(500).json({ mensagem: "Nao foi possivel atualizar o produto." });
+  }
+}
 export async function deletarProduto(req: Request, res: Response) {
   const codigo = String(req.params.codigo ?? req.body?.codigo ?? "").trim();
   if (!codigo) {
