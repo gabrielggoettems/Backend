@@ -113,11 +113,13 @@ export class AuthService {
       return { sucesso: false, mensagem: "Preencha usuário e senha" };
     }
 
+
     const usuarioEncontrado = await buscaUsuarioPorNome(user.trim());
 
     const senhaValida = await bcrypt.compare(
       senha,
       usuarioEncontrado?.tx_senha ?? HASH_FALSO,
+
     );
 
     if (!usuarioEncontrado || !senhaValida) {
