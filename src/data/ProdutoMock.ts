@@ -2,6 +2,7 @@ import { ProdutoInterface } from "../interfaces/Products";
 
 export const produtos: ProdutoInterface[] =[
   {
+    img:"C:\projetosVscpde\FrontEnd\meu-app\src\pages\public\imagensprodutos",
     id: "rtx-4060",
     nome: "NVIDIA GeForce RTX 4060",
     categoria: "gpu",
@@ -13,6 +14,7 @@ export const produtos: ProdutoInterface[] =[
     },
   },
   {
+    img: "https://www.amd.com/system/files/2023-05/ryzen-5-7600-600x600.png",
     id: "ryzen-5-7600",
     nome: "AMD Ryzen 5 7600",
     categoria: "cpu",

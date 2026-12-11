@@ -1,18 +1,39 @@
+import bcrypt from "bcryptjs";
 import { InterfaceCadastro } from "../interfaces/Register";
 import { RetornoInterface } from "../interfaces/Return";
-import { usuario } from "../data/Mock";
+import { gerarToken } from "../jwt/jwt";
+import {
+  buscaCodigoTipoUsuarioComum,
+  buscaUsuarioPorEmail,
+  buscaUsuarioPorNome,
+  cadastraUsuario,
+} from "../repository/AuthRepository";
+
+const SALT_ROUNDS = 10;
+const SENHA_MINIMA = 8;
+const SENHA_MAXIMA_BYTES = 72; // limite do bcrypt
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const HASH_FALSO = bcrypt.hashSync("senha-falsa", SALT_ROUNDS);
+
+function dataNascimentoValida(valor: string): boolean {
+  const data = new Date(valor);
+  return !isNaN(data.getTime()) && data <= new Date();
+}
 
 export class AuthService {
   async cadastro(dados: InterfaceCadastro): Promise<RetornoInterface> {
-    // Validar campos obrigatórios
-    if (!dados.user || !dados.senha || !dados.email || !dados.Telefone || !dados.DataNascimento || !dados.genero || !dados.confirmarSenha) {
-      return {
-        sucesso: false,
-        mensagem: "Preencha todos os campos",
-      };
+    if (
+      !dados.user ||
+      !dados.senha ||
+      !dados.email ||
+      !dados.Telefone ||
+      !dados.DataNascimento ||
+      !dados.confirmarSenha
+    ) {
+      return { sucesso: false, mensagem: "Preencha todos os campos" };
     }
 
-    // Validar se aceitou os termos
     if (!dados.termos) {
       return {
         sucesso: false,
@@ -20,81 +41,97 @@ export class AuthService {
       };
     }
 
-    // Validar se as senhas conferem
+    const nome = dados.user.trim();
+    const email = dados.email.trim().toLowerCase();
+
+    if (!nome) {
+      return { sucesso: false, mensagem: "Preencha todos os campos" };
+    }
+
+    if (!EMAIL_REGEX.test(email)) {
+      return { sucesso: false, mensagem: "Email inválido" };
+    }
+
+    if (!dataNascimentoValida(dados.DataNascimento)) {
+      return { sucesso: false, mensagem: "Data de nascimento inválida" };
+    }
+
     if (dados.senha !== dados.confirmarSenha) {
+      return { sucesso: false, mensagem: "As senhas não conferem" };
+    }
+
+    if (dados.senha.length < SENHA_MINIMA) {
       return {
         sucesso: false,
-        mensagem: "As senhas não conferem",
+        mensagem: `Senha deve ter no mínimo ${SENHA_MINIMA} caracteres`,
       };
     }
 
-    // Validar formato de email
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(dados.email)) {
-      return {
-        sucesso: false,
-        mensagem: "Email inválido",
-      };
+    if (Buffer.byteLength(dados.senha, "utf8") > SENHA_MAXIMA_BYTES) {
+      return { sucesso: false, mensagem: "Senha muito longa" };
     }
 
-    // Validar senha mínima
-    if (dados.senha.length < 6) {
-      return {
-        sucesso: false,
-        mensagem: "Senha deve ter no mínimo 6 caracteres",
-      };
+    if (await buscaUsuarioPorNome(nome)) {
+      return { sucesso: false, mensagem: "Usuário já cadastrado" };
     }
 
-    // Verificar se usuário já existe
-    const usuarioExistente = usuario.some(u => u.email === dados.email);
-    if (usuarioExistente) {
-      return {
-        sucesso: false,
-        mensagem: "Email já cadastrado",
-      };
+    if (await buscaUsuarioPorEmail(email)) {
+      return { sucesso: false, mensagem: "Email já cadastrado" };
     }
 
-    // Salvar novo usuário
-    const novoUsuario = {
-      codigo: usuario.length + 1,
-      nome: dados.user,
-      idade: parseInt(dados.DataNascimento),
-      email: dados.email,
-      senha: dados.senha,
-      confirmarSenha: dados.confirmarSenha,
-    };
+    const tipoUsuarioComum = await buscaCodigoTipoUsuarioComum();
+    if (tipoUsuarioComum === undefined) {
+      return { sucesso: false, mensagem: "Tipo de usuário comum não configurado" };
+    }
 
-    usuario.push(novoUsuario);
+    const senhaHash = await bcrypt.hash(dados.senha, SALT_ROUNDS);
 
-    return {
-      sucesso: true,
-      mensagem: "Cadastro efetuado com sucesso",
-    };
+    try {
+      await cadastraUsuario({
+        nome,
+        email,
+        senhaHash,
+        telefone: dados.Telefone,
+        dataNascimento: dados.DataNascimento,
+        cdTipoUsuario: tipoUsuarioComum,
+      });
+    } catch (erro: any) {
+      if (erro?.code === "23505") {
+        return {
+          sucesso: false,
+          mensagem: "Usuário ou email já cadastrado",
+        };
+      }
+      throw erro;
+    }
+
+    return { sucesso: true, mensagem: "Cadastro efetuado com sucesso" };
   }
 
   async login(user: string, senha: string): Promise<RetornoInterface> {
     if (!user || !senha) {
-      return {
-        sucesso: false,
-        mensagem: "Preencha usuário e senha",
-      };
+      return { sucesso: false, mensagem: "Preencha usuário e senha" };
     }
 
 
-    const usuarioEncontrado = usuario.find(
-      u => (u.nome === user || u.email === user) && u.senha === senha
+    const usuarioEncontrado = await buscaUsuarioPorNome(user.trim());
+
+    const senhaValida = await bcrypt.compare(
+      senha,
+      usuarioEncontrado?.tx_senha ?? HASH_FALSO,
+
     );
 
-    if (!usuarioEncontrado) {
-      return {
-        sucesso: false,
-        mensagem: "Usuário ou senha incorretos",
-      };
+    if (!usuarioEncontrado || !senhaValida) {
+      return { sucesso: false, mensagem: "Usuário ou senha incorretos" };
     }
+
+    const token = gerarToken(usuarioEncontrado.cd_usuario, usuarioEncontrado.tipo_usuario);
 
     return {
       sucesso: true,
       mensagem: "Login efetuado com sucesso",
+      token,
     };
   }
 }
