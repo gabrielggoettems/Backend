@@ -14,7 +14,7 @@ export async function buscaUsuarioPorNome(
   nome: string,
 ): Promise<(IUser & { tipo_usuario?: string | null }) | undefined> {
   const { rows } = await bancoDados.query<IUser>(
-    `select u.cd_usuario, u.tx_nome, u.tx_senha, t.tx_tipo as tipo_usuario
+    `select u.id_usuario as cd_usuario, u.tx_nome, u.tx_senha, t.tx_tipo as tipo_usuario
        from tb_usuario u
        left join tb_tipousuario t on t.id_tipousuario = u.cd_tipousuario
       where u.tx_nome = $1;`,
@@ -40,7 +40,7 @@ export async function buscaUsuarioPorEmail(
   email: string,
 ): Promise<{ cd_usuario: number } | undefined> {
   const { rows } = await bancoDados.query(
-    "select cd_usuario from tb_usuario where tx_email = $1;",
+    "select id_usuario as cd_usuario from tb_usuario where tx_email = $1;",
     [email],
   );
 
@@ -51,7 +51,7 @@ export async function buscaUsuarioPorCodigo(
   codigo: number,
 ): Promise<{ cd_usuario: number } | undefined> {
   const { rows } = await bancoDados.query(
-    "select cd_usuario from tb_usuario where cd_usuario = $1;",
+    "select id_usuario as cd_usuario from tb_usuario where id_usuario = $1;",
     [codigo],
   );
 
@@ -63,7 +63,7 @@ export async function cadastraUsuario(dados: NovoUsuario): Promise<number> {
     `insert into tb_usuario
        (tx_nome, tx_email, tx_senha, tx_telefone, dt_datanascimento, cd_tipousuario)
      values ($1, $2, $3, $4, $5, $6)
-     returning cd_usuario;`,
+     returning id_usuario as cd_usuario;`,
     [
       dados.nome,
       dados.email,
